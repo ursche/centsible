@@ -1,9 +1,24 @@
+import { Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
+import Transactions from './pages/Transactions'
+import Budgets from './pages/Budgets'
+import Reports from './pages/Reports'
+import Settings from './pages/Settings'
+import NotFound from './pages/NotFound'
+
 function App() {
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold">Centsible</h1>
-      <p className="text-slate-600">Track your spending sensibly.</p>
-    </div>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="transactions" element={<Transactions />} />
+        <Route path="budgets" element={<Budgets />} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="settings" element={<Settings />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   )
 }
 
