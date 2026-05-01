@@ -3,8 +3,19 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { CATEGORIES } from '../types'
 import type { CategoryId, TransactionType } from '../types'
+import { currentMonthKey, monthKey } from '../lib/dates'
 import TransactionRow from '../components/TransactionRow'
 import EmptyState from '../components/EmptyState'
+import MonthPicker from '../components/MonthPicker'
+
+type SortKey = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'
+
+const comparators: Record<SortKey, (a: { date: string; amount: number }, b: { date: string; amount: number }) => number> = {
+  'date-desc': (a, b) => b.date.localeCompare(a.date),
+  'date-asc': (a, b) => a.date.localeCompare(b.date),
+  'amount-desc': (a, b) => b.amount - a.amount,
+  'amount-asc': (a, b) => a.amount - b.amount,
+}
 
 export default function Transactions() {
   const { state } = useApp()
@@ -13,6 +24,8 @@ export default function Transactions() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<CategoryId | 'all'>('all')
   const [type, setType] = useState<TransactionType | 'all'>('all')
+  const [sort, setSort] = useState<SortKey>('date-desc')
+  const [month, setMonth] = useState<string | 'all'>('all')
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -20,8 +33,9 @@ export default function Transactions() {
       .filter((t) => (q ? t.description.toLowerCase().includes(q) : true))
       .filter((t) => (category === 'all' ? true : t.category === category))
       .filter((t) => (type === 'all' ? true : t.type === type))
-      .sort((a, b) => (a.date < b.date ? 1 : -1))
-  }, [transactions, query, category, type])
+      .filter((t) => (month === 'all' ? true : monthKey(t.date) === month))
+      .sort(comparators[sort])
+  }, [transactions, query, category, type, sort, month])
 
   return (
     <div>
@@ -64,6 +78,17 @@ export default function Transactions() {
           <option value="expense">Expenses</option>
           <option value="income">Income</option>
         </select>
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortKey)}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+        >
+          <option value="date-desc">Newest first</option>
+          <option value="date-asc">Oldest first</option>
+          <option value="amount-desc">Highest amount</option>
+          <option value="amount-asc">Lowest amount</option>
+        </select>
+        <MonthPicker value={month} onChange={setMonth} defaultMonth={currentMonthKey()} />
       </div>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-2">
