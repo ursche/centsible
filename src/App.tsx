@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
+import TransactionNew from './pages/TransactionNew'
 import Budgets from './pages/Budgets'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
@@ -13,6 +14,7 @@ function App() {
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="transactions" element={<Transactions />} />
+        <Route path="transactions/new" element={<TransactionNew />} />
         <Route path="budgets" element={<Budgets />} />
         <Route path="reports" element={<Reports />} />
         <Route path="settings" element={<Settings />} />
