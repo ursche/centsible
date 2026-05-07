@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { currentMonthKey, monthLabel } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import { inMonth, totalByType, topCategory } from '../lib/stats'
+import { inMonth, spendByCategory, totalByType, topCategory } from '../lib/stats'
 import { getCategory } from '../types'
 import StatTile from '../components/StatTile'
 import TransactionRow from '../components/TransactionRow'
@@ -10,7 +10,7 @@ import EmptyState from '../components/EmptyState'
 
 export default function Dashboard() {
   const { state } = useApp()
-  const { transactions, settings } = state
+  const { transactions, budgets, settings } = state
   const monthKey = currentMonthKey()
   const monthTx = inMonth(transactions, monthKey)
 
@@ -22,6 +22,12 @@ export default function Dashboard() {
   const recent = [...transactions]
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, 6)
+
+  const spend = spendByCategory(monthTx)
+  const alerts = budgets
+    .map((b) => ({ ...b, spent: spend.get(b.category) ?? 0 }))
+    .filter((b) => b.limit > 0 && b.spent / b.limit >= 0.8)
+    .sort((a, b) => b.spent / b.limit - a.spent / a.limit)
 
   return (
     <div>
@@ -52,6 +58,35 @@ export default function Dashboard() {
           hint={top ? formatMoney(top.amount, settings.currency) : 'No spending yet'}
         />
       </div>
+
+      {alerts.length > 0 && (
+        <section className="mt-8">
+          <h2 className="font-semibold">Budget alerts</h2>
+          <div className="mt-3 space-y-2">
+            {alerts.map((a) => {
+              const over = a.spent > a.limit
+              return (
+                <Link
+                  key={a.category}
+                  to="/budgets"
+                  className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+                    over
+                      ? 'border-rose-200 bg-rose-50 text-rose-700'
+                      : 'border-amber-200 bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  <span className="font-medium">
+                    {getCategory(a.category).label} {over ? 'is over budget' : 'is nearly at its limit'}
+                  </span>
+                  <span className="tabular-nums">
+                    {formatMoney(a.spent, settings.currency)} / {formatMoney(a.limit, settings.currency)}
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="mt-8">
         <div className="flex items-center justify-between">
