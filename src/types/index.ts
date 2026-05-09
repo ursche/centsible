@@ -40,15 +40,15 @@ export interface Settings {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'food', label: 'Food and Dining', color: '#f59e0b', type: 'expense' },
-  { id: 'transport', label: 'Transport', color: '#3b82f6', type: 'expense' },
-  { id: 'housing', label: 'Housing', color: '#8b5cf6', type: 'expense' },
-  { id: 'utilities', label: 'Utilities', color: '#06b6d4', type: 'expense' },
-  { id: 'entertainment', label: 'Entertainment', color: '#ec4899', type: 'expense' },
-  { id: 'health', label: 'Health', color: '#ef4444', type: 'expense' },
-  { id: 'shopping', label: 'Shopping', color: '#f97316', type: 'expense' },
-  { id: 'education', label: 'Education', color: '#14b8a6', type: 'expense' },
-  { id: 'salary', label: 'Salary', color: '#22c55e', type: 'income' },
+  { id: 'food', label: 'Food and Dining', color: '#eda100', type: 'expense' },
+  { id: 'transport', label: 'Transport', color: '#2a78d6', type: 'expense' },
+  { id: 'housing', label: 'Housing', color: '#4a3aa7', type: 'expense' },
+  { id: 'utilities', label: 'Utilities', color: '#1baf7a', type: 'expense' },
+  { id: 'entertainment', label: 'Entertainment', color: '#e87ba4', type: 'expense' },
+  { id: 'health', label: 'Health', color: '#e34948', type: 'expense' },
+  { id: 'shopping', label: 'Shopping', color: '#eb6834', type: 'expense' },
+  { id: 'education', label: 'Education', color: '#008300', type: 'expense' },
+  { id: 'salary', label: 'Salary', color: '#059669', type: 'income' },
   { id: 'other', label: 'Other', color: '#64748b', type: 'expense' },
 ]
 
