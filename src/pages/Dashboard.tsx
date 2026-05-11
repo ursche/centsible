@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import { currentMonthKey, monthLabel } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { inMonth, spendByCategory, totalByType, topCategory } from '../lib/stats'

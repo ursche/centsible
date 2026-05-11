@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import { CURRENCIES } from '../lib/money'
 import ConfirmDialog from '../components/ConfirmDialog'
 

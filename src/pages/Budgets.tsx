@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import { EXPENSE_CATEGORIES } from '../types'
 import type { CategoryId } from '../types'
 import { currentMonthKey, monthLabel } from '../lib/dates'

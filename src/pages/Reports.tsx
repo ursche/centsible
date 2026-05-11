@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import { currentMonthKey, monthKey, monthLabel, shiftMonth } from '../lib/dates'
 import { formatMoney } from '../lib/money'
 import { inMonth, spendByCategory, totalByType } from '../lib/stats'
