@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 const links = [
   { to: '/', label: 'Dashboard', icon: 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10' },
@@ -8,7 +9,18 @@ const links = [
   { to: '/settings', label: 'Settings', icon: 'M12 8a4 4 0 100 8 4 4 0 000-8zm8 4h2M2 12h2m8-8v-2m0 20v-2' },
 ]
 
+function titleFor(pathname: string): string {
+  const match = links.find((l) => (l.to === '/' ? pathname === '/' : pathname.startsWith(l.to)))
+  return match ? `${match.label} | Centsible` : 'Centsible'
+}
+
 export default function Layout() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    document.title = titleFor(pathname)
+  }, [pathname])
+
   return (
     <div className="min-h-screen md:flex">
       <aside className="border-b border-slate-200 bg-white md:min-h-screen md:w-56 md:border-b-0 md:border-r">
