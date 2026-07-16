@@ -1,60 +1,80 @@
 import { useMemo, useState } from 'react'
-import { useApp } from '../context/useApp'
-import { currentMonthKey, monthKey, monthLabel, shiftMonth } from '../lib/dates'
+import { currentMonthKey, monthLabel } from '../lib/dates'
 import { formatMoney } from '../lib/money'
-import { inMonth, spendByCategory, totalByType } from '../lib/stats'
-import { getCategory } from '../types'
+import { useByCategoryReport, useMonthlyTrend, useSummary } from '../hooks/useReports'
+import { useCategories } from '../hooks/useCategories'
+import { useSettings } from '../hooks/useSettings'
 import DonutChart from '../components/DonutChart'
 import type { DonutSlice } from '../components/DonutChart'
 import BarChart from '../components/BarChart'
 import MonthPicker from '../components/MonthPicker'
 import StatTile from '../components/StatTile'
 import EmptyState from '../components/EmptyState'
+import LoadingState from '../components/LoadingState'
+import ErrorState from '../components/ErrorState'
+import { getErrorMessage } from '../lib/api/errors'
 
 const MAX_SLICES = 5
 const MONTHS_SHOWN = 6
+const OTHER_COLOR = '#64748b'
 
 export default function Reports() {
-  const { state } = useApp()
-  const { transactions, settings } = state
   const [month, setMonth] = useState<string | 'all'>(currentMonthKey())
+  const scopedMonth = month === 'all' ? undefined : month
 
-  const scoped = useMemo(
-    () => (month === 'all' ? transactions : inMonth(transactions, month)),
-    [transactions, month],
-  )
+  const summaryQuery = useSummary(scopedMonth)
+  const byCategoryQuery = useByCategoryReport(scopedMonth)
+  const monthlyTrendQuery = useMonthlyTrend(MONTHS_SHOWN)
+  const categoriesQuery = useCategories()
+  const settingsQuery = useSettings()
 
-  const money = (v: number) => formatMoney(v, settings.currency)
+  const queries = [summaryQuery, byCategoryQuery, monthlyTrendQuery, categoriesQuery, settingsQuery]
+  const isPending = queries.some((q) => q.isPending)
+  const errorQuery = queries.find((q) => q.isError)
+
+  const money = (v: number) => formatMoney(v, settingsQuery.data?.currency ?? 'USD')
 
   const slices: DonutSlice[] = useMemo(() => {
-    const entries = [...spendByCategory(scoped).entries()]
-      .map(([id, value]) => ({ cat: getCategory(id), value }))
-      .sort((a, b) => b.value - a.value)
+    if (!byCategoryQuery.data || !categoriesQuery.data) return []
+    const entries = byCategoryQuery.data.map((row) => ({
+      category: categoriesQuery.data!.find((c) => c.id === row.category),
+      value: row.amount,
+      id: row.category,
+    }))
     const top = entries.slice(0, MAX_SLICES)
     const rest = entries.slice(MAX_SLICES)
-    const out = top.map((e) => ({ label: e.cat.label, value: e.value, color: e.cat.color }))
+    const out = top.map((e) => ({
+      label: e.category?.label ?? e.id,
+      value: e.value,
+      color: e.category?.color ?? OTHER_COLOR,
+    }))
     const restTotal = rest.reduce((sum, e) => sum + e.value, 0)
-    if (restTotal > 0) out.push({ label: 'Other', value: restTotal, color: '#64748b' })
+    if (restTotal > 0) out.push({ label: 'Other', value: restTotal, color: OTHER_COLOR })
     return out
-  }, [scoped])
+  }, [byCategoryQuery.data, categoriesQuery.data])
 
   const monthlySpend = useMemo(() => {
-    const latest = currentMonthKey()
-    const keys = Array.from({ length: MONTHS_SHOWN }, (_, i) =>
-      shiftMonth(latest, i - (MONTHS_SHOWN - 1)),
-    )
-    return keys.map((key) => ({
-      label: monthLabel(key).split(' ')[0].slice(0, 3),
-      value: transactions
-        .filter((t) => t.type === 'expense' && monthKey(t.date) === key)
-        .reduce((sum, t) => sum + t.amount, 0),
+    if (!monthlyTrendQuery.data) return []
+    return monthlyTrendQuery.data.map((row) => ({
+      label: monthLabel(row.month).split(' ')[0].slice(0, 3),
+      value: row.total,
     }))
-  }, [transactions])
+  }, [monthlyTrendQuery.data])
 
-  const income = totalByType(scoped, 'income')
-  const expenses = totalByType(scoped, 'expense')
-  const net = income - expenses
-  const savingsRate = income > 0 ? Math.round((net / income) * 100) : null
+  if (isPending) {
+    return <LoadingState />
+  }
+
+  if (errorQuery) {
+    return (
+      <ErrorState
+        message={getErrorMessage(errorQuery.error)}
+        onRetry={() => queries.forEach((q) => q.refetch())}
+      />
+    )
+  }
+
+  const summary = summaryQuery.data!
 
   return (
     <div>
@@ -64,13 +84,13 @@ export default function Reports() {
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Income" value={money(income)} tone="positive" />
-        <StatTile label="Expenses" value={money(expenses)} tone="negative" />
-        <StatTile label="Net" value={money(net)} tone={net >= 0 ? 'positive' : 'negative'} />
+        <StatTile label="Income" value={money(summary.income)} tone="positive" />
+        <StatTile label="Expenses" value={money(summary.expenses)} tone="negative" />
+        <StatTile label="Net" value={money(summary.net)} tone={summary.net >= 0 ? 'positive' : 'negative'} />
         <StatTile
           label="Savings rate"
-          value={savingsRate === null ? 'n/a' : `${savingsRate}%`}
-          hint={savingsRate === null ? 'No income in this period' : 'Share of income kept'}
+          value={summary.savingsRate === null ? 'n/a' : `${summary.savingsRate}%`}
+          hint={summary.savingsRate === null ? 'No income in this period' : 'Share of income kept'}
         />
       </div>
 
