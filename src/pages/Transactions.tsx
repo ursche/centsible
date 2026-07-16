@@ -1,41 +1,51 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useApp } from '../context/useApp'
-import { CATEGORIES } from '../types'
 import type { CategoryId, TransactionType } from '../types'
-import { currentMonthKey, monthKey } from '../lib/dates'
+import { currentMonthKey } from '../lib/dates'
+import { useTransactions } from '../hooks/useTransactions'
+import { useCategories } from '../hooks/useCategories'
+import { useSettings } from '../hooks/useSettings'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import TransactionRow from '../components/TransactionRow'
 import EmptyState from '../components/EmptyState'
 import MonthPicker from '../components/MonthPicker'
+import LoadingState from '../components/LoadingState'
+import ErrorState from '../components/ErrorState'
+import { getErrorMessage } from '../lib/api/errors'
 
 type SortKey = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'
 
-const comparators: Record<SortKey, (a: { date: string; amount: number }, b: { date: string; amount: number }) => number> = {
-  'date-desc': (a, b) => b.date.localeCompare(a.date),
-  'date-asc': (a, b) => a.date.localeCompare(b.date),
-  'amount-desc': (a, b) => b.amount - a.amount,
-  'amount-asc': (a, b) => a.amount - b.amount,
+const sortMap: Record<SortKey, { sort: 'date' | 'amount'; order: 'asc' | 'desc' }> = {
+  'date-desc': { sort: 'date', order: 'desc' },
+  'date-asc': { sort: 'date', order: 'asc' },
+  'amount-desc': { sort: 'amount', order: 'desc' },
+  'amount-asc': { sort: 'amount', order: 'asc' },
 }
 
 export default function Transactions() {
-  const { state } = useApp()
-  const { transactions, settings } = state
-
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<CategoryId | 'all'>('all')
   const [type, setType] = useState<TransactionType | 'all'>('all')
   const [sort, setSort] = useState<SortKey>('date-desc')
   const [month, setMonth] = useState<string | 'all'>('all')
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return transactions
-      .filter((t) => (q ? t.description.toLowerCase().includes(q) : true))
-      .filter((t) => (category === 'all' ? true : t.category === category))
-      .filter((t) => (type === 'all' ? true : t.type === type))
-      .filter((t) => (month === 'all' ? true : monthKey(t.date) === month))
-      .sort(comparators[sort])
-  }, [transactions, query, category, type, sort, month])
+  const debouncedQuery = useDebouncedValue(query, 300)
+
+  const filters = useMemo(() => {
+    const { sort: sortField, order } = sortMap[sort]
+    return {
+      ...(category !== 'all' ? { category } : {}),
+      ...(type !== 'all' ? { type } : {}),
+      ...(month !== 'all' ? { month } : {}),
+      ...(debouncedQuery.trim() ? { search: debouncedQuery.trim() } : {}),
+      sort: sortField,
+      order,
+    }
+  }, [category, type, month, debouncedQuery, sort])
+
+  const transactionsQuery = useTransactions(filters)
+  const categoriesQuery = useCategories()
+  const settingsQuery = useSettings()
 
   return (
     <div>
@@ -63,7 +73,7 @@ export default function Transactions() {
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         >
           <option value="all">All categories</option>
-          {CATEGORIES.map((c) => (
+          {categoriesQuery.data?.map((c) => (
             <option key={c.id} value={c.id}>
               {c.label}
             </option>
@@ -92,14 +102,26 @@ export default function Transactions() {
       </div>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-white p-2">
-        {filtered.length === 0 ? (
+        {transactionsQuery.isPending || settingsQuery.isPending ? (
+          <LoadingState />
+        ) : transactionsQuery.isError ? (
+          <ErrorState
+            message={getErrorMessage(transactionsQuery.error)}
+            onRetry={() => transactionsQuery.refetch()}
+          />
+        ) : settingsQuery.isError ? (
+          <ErrorState
+            message={getErrorMessage(settingsQuery.error)}
+            onRetry={() => settingsQuery.refetch()}
+          />
+        ) : transactionsQuery.data.length === 0 ? (
           <EmptyState title="No matching transactions">
             Try adjusting your search or filters.
           </EmptyState>
         ) : (
           <div className="divide-y divide-slate-100">
-            {filtered.map((t) => (
-              <TransactionRow key={t.id} transaction={t} currency={settings.currency} />
+            {transactionsQuery.data.map((t) => (
+              <TransactionRow key={t.id} transaction={t} currency={settingsQuery.data.currency} />
             ))}
           </div>
         )}
