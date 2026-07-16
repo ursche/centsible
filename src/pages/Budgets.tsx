@@ -1,19 +1,49 @@
 import { useState } from 'react'
-import { useApp } from '../context/useApp'
-import { EXPENSE_CATEGORIES } from '../types'
 import type { CategoryId } from '../types'
 import { currentMonthKey, monthLabel } from '../lib/dates'
-import { inMonth, spendByCategory } from '../lib/stats'
+import { useCategories } from '../hooks/useCategories'
+import { useByCategoryReport } from '../hooks/useReports'
+import { useBudgets, useDeleteBudget, useUpsertBudget } from '../hooks/useBudgets'
+import { useSettings } from '../hooks/useSettings'
 import BudgetBar from '../components/BudgetBar'
+import LoadingState from '../components/LoadingState'
+import ErrorState from '../components/ErrorState'
+import { getErrorMessage } from '../lib/api/errors'
 
 export default function Budgets() {
-  const { state, dispatch } = useApp()
-  const { transactions, budgets, settings } = state
   const [editing, setEditing] = useState<CategoryId | null>(null)
   const [draft, setDraft] = useState('')
 
   const monthKey = currentMonthKey()
-  const spend = spendByCategory(inMonth(transactions, monthKey))
+
+  const categoriesQuery = useCategories()
+  const byCategoryQuery = useByCategoryReport(monthKey)
+  const budgetsQuery = useBudgets()
+  const settingsQuery = useSettings()
+  const upsertBudget = useUpsertBudget()
+  const deleteBudget = useDeleteBudget()
+
+  const queries = [categoriesQuery, byCategoryQuery, budgetsQuery, settingsQuery]
+  const isPending = queries.some((q) => q.isPending)
+  const errorQuery = queries.find((q) => q.isError)
+
+  if (isPending) {
+    return <LoadingState />
+  }
+
+  if (errorQuery) {
+    return (
+      <ErrorState
+        message={getErrorMessage(errorQuery.error)}
+        onRetry={() => queries.forEach((q) => q.refetch())}
+      />
+    )
+  }
+
+  const expenseCategories = categoriesQuery.data!.filter((c) => c.type === 'expense')
+  const spend = new Map(byCategoryQuery.data!.map((row) => [row.category, row.amount]))
+  const budgets = budgetsQuery.data!
+  const currency = settingsQuery.data!.currency
 
   function startEdit(category: CategoryId, current?: number) {
     setEditing(category)
@@ -23,9 +53,9 @@ export default function Budgets() {
   function saveEdit(category: CategoryId) {
     const limit = Number(draft)
     if (!draft.trim() || Number.isNaN(limit) || limit <= 0) {
-      dispatch({ type: 'REMOVE_BUDGET', category })
+      deleteBudget.mutate(category)
     } else {
-      dispatch({ type: 'SET_BUDGET', budget: { category, limit } })
+      upsertBudget.mutate({ category, limit })
     }
     setEditing(null)
   }
@@ -38,7 +68,7 @@ export default function Budgets() {
       </p>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        {EXPENSE_CATEGORIES.map((cat) => {
+        {expenseCategories.map((cat) => {
           const budget = budgets.find((b) => b.category === cat.id)
           const spent = spend.get(cat.id) ?? 0
           const isEditing = editing === cat.id
@@ -79,7 +109,7 @@ export default function Budgets() {
               </div>
               <div className="mt-3">
                 {budget ? (
-                  <BudgetBar spent={spent} limit={budget.limit} currency={settings.currency} />
+                  <BudgetBar spent={spent} limit={budget.limit} currency={currency} />
                 ) : (
                   <p className="text-xs text-slate-400">No limit set</p>
                 )}
