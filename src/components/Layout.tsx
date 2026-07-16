@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/useAuth'
 
 const links = [
   { to: '/', label: 'Dashboard', icon: 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10' },
@@ -16,14 +17,21 @@ function titleFor(pathname: string): string {
 
 export default function Layout() {
   const { pathname } = useLocation()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
 
   useEffect(() => {
     document.title = titleFor(pathname)
   }, [pathname])
 
+  async function handleLogout() {
+    await logout()
+    navigate('/login')
+  }
+
   return (
     <div className="min-h-screen md:flex">
-      <aside className="border-b border-slate-200 bg-white md:min-h-screen md:w-56 md:border-b-0 md:border-r">
+      <aside className="border-b border-slate-200 bg-white md:flex md:min-h-screen md:w-56 md:flex-col md:border-b-0 md:border-r">
         <div className="flex items-center gap-2 px-5 py-4">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 font-bold text-white">
             $
@@ -59,6 +67,17 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="border-t border-slate-200 px-3 py-3 md:mt-auto">
+          {user && (
+            <p className="truncate px-3 text-xs text-slate-500">{user.name || user.email}</p>
+          )}
+          <button
+            onClick={handleLogout}
+            className="mt-2 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          >
+            Log out
+          </button>
+        </div>
       </aside>
       <main className="flex-1 px-4 py-6 md:px-8">
         <div className="mx-auto max-w-4xl">
