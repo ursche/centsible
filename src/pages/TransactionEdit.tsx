@@ -1,38 +1,69 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useApp } from '../context/useApp'
+import { useTransaction } from '../hooks/useTransactions'
+import { useDeleteTransaction, useUpdateTransaction } from '../hooks/useTransactionMutations'
 import TransactionForm from '../components/TransactionForm'
 import type { TransactionFormValues } from '../components/TransactionForm'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
+import LoadingState from '../components/LoadingState'
+import ErrorState from '../components/ErrorState'
+import { getErrorMessage, getFieldErrors } from '../lib/api/errors'
 
 export default function TransactionEdit() {
   const { id } = useParams()
-  const { state, dispatch } = useApp()
   const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
+  const [generalError, setGeneralError] = useState<string | null>(null)
 
-  const transaction = state.transactions.find((t) => t.id === id)
+  const transactionQuery = useTransaction(id)
+  const updateTransaction = useUpdateTransaction()
+  const deleteTransaction = useDeleteTransaction()
 
-  if (!transaction) {
+  if (transactionQuery.isPending) {
+    return <LoadingState />
+  }
+
+  if (transactionQuery.isError) {
+    const status = (transactionQuery.error as { response?: { status?: number } })?.response?.status
+    if (status === 404) {
+      return (
+        <EmptyState title="Transaction not found">
+          It may have been deleted. Go back to the transactions list.
+        </EmptyState>
+      )
+    }
     return (
-      <EmptyState title="Transaction not found">
-        It may have been deleted. Go back to the transactions list.
-      </EmptyState>
+      <ErrorState
+        message={getErrorMessage(transactionQuery.error)}
+        onRetry={() => transactionQuery.refetch()}
+      />
     )
   }
 
+  const transaction = transactionQuery.data
+
   function handleSubmit(values: TransactionFormValues) {
-    dispatch({
-      type: 'UPDATE_TRANSACTION',
-      transaction: { ...transaction!, ...values },
-    })
-    navigate('/transactions')
+    if (!transaction) return
+    setGeneralError(null)
+    updateTransaction.mutate(
+      { id: transaction.id, payload: values },
+      {
+        onSuccess: () => navigate('/transactions'),
+        onError: (error) => {
+          const fieldErrors = getFieldErrors(error)
+          if (!fieldErrors) setGeneralError(getErrorMessage(error))
+        },
+      },
+    )
   }
 
   function handleDelete() {
-    dispatch({ type: 'DELETE_TRANSACTION', id: transaction!.id })
-    navigate('/transactions')
+    if (!transaction) return
+    deleteTransaction.mutate(transaction.id, {
+      onSuccess: () => navigate('/transactions'),
+      onError: (error) => setGeneralError(getErrorMessage(error)),
+    })
   }
 
   return (
@@ -46,18 +77,23 @@ export default function TransactionEdit() {
           Delete
         </button>
       </div>
+      {generalError && (
+        <p className="mt-4 rounded-lg bg-rose-50 px-4 py-2 text-sm text-rose-700">{generalError}</p>
+      )}
       <div className="mt-6">
         <TransactionForm
           initial={transaction}
           submitLabel="Save changes"
           onSubmit={handleSubmit}
           onCancel={() => navigate(-1)}
+          serverErrors={getFieldErrors(updateTransaction.error)}
+          isSubmitting={updateTransaction.isPending}
         />
       </div>
       <ConfirmDialog
         open={confirming}
         title="Delete transaction"
-        message={`Delete "${transaction.description}"? This cannot be undone.`}
+        message={`Delete "${transaction?.description}"? This cannot be undone.`}
         onConfirm={handleDelete}
         onCancel={() => setConfirming(false)}
       />

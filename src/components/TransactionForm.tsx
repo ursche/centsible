@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import type { CategoryId, Transaction, TransactionType } from '../types'
-import { CATEGORIES } from '../types'
+import type { Category, CategoryId, Transaction, TransactionType } from '../types'
 import { toISODate } from '../lib/dates'
+import { useCategories } from '../hooks/useCategories'
 
 export interface TransactionFormValues {
   type: TransactionType
@@ -18,6 +18,8 @@ interface TransactionFormProps {
   submitLabel: string
   onSubmit: (values: TransactionFormValues) => void
   onCancel: () => void
+  serverErrors?: Record<string, string>
+  isSubmitting?: boolean
 }
 
 interface FieldErrors {
@@ -26,8 +28,8 @@ interface FieldErrors {
   date?: string
 }
 
-function categoriesFor(type: TransactionType) {
-  return CATEGORIES.filter((c) => c.type === type || c.id === 'other')
+function categoriesFor(categories: Category[], type: TransactionType) {
+  return categories.filter((c) => c.type === type || c.id === 'other')
 }
 
 export default function TransactionForm({
@@ -35,7 +37,12 @@ export default function TransactionForm({
   submitLabel,
   onSubmit,
   onCancel,
+  serverErrors,
+  isSubmitting = false,
 }: TransactionFormProps) {
+  const categoriesQuery = useCategories()
+  const categories = categoriesQuery.data ?? []
+
   const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense')
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '')
   const [category, setCategory] = useState<CategoryId>(initial?.category ?? 'food')
@@ -44,9 +51,11 @@ export default function TransactionForm({
   const [note, setNote] = useState(initial?.note ?? '')
   const [errors, setErrors] = useState<FieldErrors>({})
 
+  const displayedErrors: Record<string, string> = { ...serverErrors, ...errors }
+
   function switchType(next: TransactionType) {
     setType(next)
-    const valid = categoriesFor(next)
+    const valid = categoriesFor(categories, next)
     if (!valid.some((c) => c.id === category)) {
       setCategory(next === 'income' ? 'salary' : 'food')
     }
@@ -113,7 +122,7 @@ export default function TransactionForm({
           placeholder="0.00"
           className={`mt-1 ${inputClass}`}
         />
-        {errors.amount && <p className="mt-1 text-xs text-rose-600">{errors.amount}</p>}
+        {displayedErrors.amount && <p className="mt-1 text-xs text-rose-600">{displayedErrors.amount}</p>}
       </div>
 
       <div>
@@ -128,7 +137,9 @@ export default function TransactionForm({
           placeholder="e.g. Groceries"
           className={`mt-1 ${inputClass}`}
         />
-        {errors.description && <p className="mt-1 text-xs text-rose-600">{errors.description}</p>}
+        {displayedErrors.description && (
+          <p className="mt-1 text-xs text-rose-600">{displayedErrors.description}</p>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -142,12 +153,15 @@ export default function TransactionForm({
             onChange={(e) => setCategory(e.target.value as CategoryId)}
             className={`mt-1 ${inputClass}`}
           >
-            {categoriesFor(type).map((c) => (
+            {categoriesFor(categories, type).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>
             ))}
           </select>
+          {displayedErrors.category && (
+            <p className="mt-1 text-xs text-rose-600">{displayedErrors.category}</p>
+          )}
         </div>
         <div>
           <label htmlFor="date" className="text-sm font-medium">
@@ -160,7 +174,7 @@ export default function TransactionForm({
             onChange={(e) => setDate(e.target.value)}
             className={`mt-1 ${inputClass}`}
           />
-          {errors.date && <p className="mt-1 text-xs text-rose-600">{errors.date}</p>}
+          {displayedErrors.date && <p className="mt-1 text-xs text-rose-600">{displayedErrors.date}</p>}
         </div>
       </div>
 
@@ -175,12 +189,14 @@ export default function TransactionForm({
           rows={3}
           className={`mt-1 ${inputClass}`}
         />
+        {displayedErrors.note && <p className="mt-1 text-xs text-rose-600">{displayedErrors.note}</p>}
       </div>
 
       <div className="flex gap-2 pt-2">
         <button
           type="submit"
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          disabled={isSubmitting}
+          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitLabel}
         </button>
