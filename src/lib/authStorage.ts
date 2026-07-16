@@ -1,12 +1,7 @@
+import type { User } from '../types'
+
 const TOKEN_KEY = 'centsible:token'
 const USER_KEY = 'centsible:user'
-
-// TODO: swap for the shared `User` type once it lands in src/types/index.ts
-interface StoredUser {
-  id: number
-  name: string
-  email: string
-}
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
@@ -20,17 +15,17 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY)
 }
 
-export function getStoredUser(): StoredUser | null {
+export function getStoredUser(): User | null {
   const raw = localStorage.getItem(USER_KEY)
   if (!raw) return null
   try {
-    return JSON.parse(raw) as StoredUser
+    return JSON.parse(raw) as User
   } catch {
     return null
   }
 }
 
-export function setStoredUser(user: StoredUser): void {
+export function setStoredUser(user: User): void {
   localStorage.setItem(USER_KEY, JSON.stringify(user))
 }
 

@@ -39,6 +39,12 @@ export interface Settings {
   currency: string
 }
 
+export interface User {
+  id: number
+  name: string
+  email: string
+}
+
 export const CATEGORIES: Category[] = [
   { id: 'food', label: 'Food and Dining', color: '#eda100', type: 'expense' },
   { id: 'transport', label: 'Transport', color: '#2a78d6', type: 'expense' },
