@@ -1,43 +1,57 @@
 import { useRef, useState } from 'react'
-import { useApp } from '../context/useApp'
 import { CURRENCIES } from '../lib/money'
+import { useSettings, useUpdateSettings } from '../hooks/useSettings'
+import { useClearData, useExportData, useImportData } from '../hooks/useDataActions'
+import type { DataExport } from '../lib/api/data'
 import ConfirmDialog from '../components/ConfirmDialog'
+import LoadingState from '../components/LoadingState'
+import ErrorState from '../components/ErrorState'
+import { getErrorMessage } from '../lib/api/errors'
 
 export default function Settings() {
-  const { state, dispatch } = useApp()
   const fileInput = useRef<HTMLInputElement>(null)
   const [confirmingClear, setConfirmingClear] = useState(false)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
 
-  function exportData() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `centsible-export-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    setMessage({ text: 'Data exported' })
+  const settingsQuery = useSettings()
+  const updateSettings = useUpdateSettings()
+  const exportData = useExportData()
+  const importData = useImportData()
+  const clearData = useClearData()
+
+  function handleExport() {
+    exportData.mutate(undefined, {
+      onSuccess: (data) => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `centsible-export-${new Date().toISOString().slice(0, 10)}.json`
+        a.click()
+        URL.revokeObjectURL(url)
+        setMessage({ text: 'Data exported' })
+      },
+      onError: (error) => setMessage({ text: getErrorMessage(error), error: true }),
+    })
   }
 
-  async function importData(file: File) {
+  async function handleImport(file: File) {
+    let parsed: DataExport
     try {
-      const parsed = JSON.parse(await file.text())
-      if (!Array.isArray(parsed.transactions) || !Array.isArray(parsed.budgets)) {
+      const raw = JSON.parse(await file.text())
+      if (!Array.isArray(raw.transactions) || !Array.isArray(raw.budgets)) {
         throw new Error('bad shape')
       }
-      dispatch({
-        type: 'IMPORT_DATA',
-        state: {
-          transactions: parsed.transactions,
-          budgets: parsed.budgets,
-          settings: parsed.settings ?? state.settings,
-        },
-      })
-      setMessage({ text: `Imported ${parsed.transactions.length} transactions` })
+      parsed = raw
     } catch {
       setMessage({ text: 'Import failed: not a valid Centsible export file', error: true })
+      return
     }
+
+    importData.mutate(parsed, {
+      onSuccess: (data) => setMessage({ text: `Imported ${data.transactions.length} transactions` }),
+      onError: (error) => setMessage({ text: getErrorMessage(error), error: true }),
+    })
   }
 
   const cardClass = 'rounded-xl border border-slate-200 bg-white p-5'
@@ -62,17 +76,30 @@ export default function Settings() {
           <p className="mt-1 text-sm text-slate-500">
             Used for display only. Existing amounts are not converted.
           </p>
-          <select
-            value={state.settings.currency}
-            onChange={(e) => dispatch({ type: 'SET_SETTINGS', settings: { currency: e.target.value } })}
-            className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          {settingsQuery.isPending ? (
+            <div className="mt-3">
+              <LoadingState />
+            </div>
+          ) : settingsQuery.isError ? (
+            <div className="mt-3">
+              <ErrorState
+                message={getErrorMessage(settingsQuery.error)}
+                onRetry={() => settingsQuery.refetch()}
+              />
+            </div>
+          ) : (
+            <select
+              value={settingsQuery.data.currency}
+              onChange={(e) => updateSettings.mutate({ currency: e.target.value })}
+              className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
         </section>
 
         <section className={cardClass}>
@@ -82,14 +109,16 @@ export default function Settings() {
           </p>
           <div className="mt-3 flex gap-2">
             <button
-              onClick={exportData}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              onClick={handleExport}
+              disabled={exportData.isPending}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Export JSON
             </button>
             <button
               onClick={() => fileInput.current?.click()}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50"
+              disabled={importData.isPending}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Import JSON
             </button>
@@ -100,7 +129,7 @@ export default function Settings() {
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0]
-                if (file) importData(file)
+                if (file) handleImport(file)
                 e.target.value = ''
               }}
             />
@@ -127,9 +156,11 @@ export default function Settings() {
         message="All transactions and budgets will be permanently deleted."
         confirmLabel="Clear everything"
         onConfirm={() => {
-          dispatch({ type: 'CLEAR_ALL' })
+          clearData.mutate(undefined, {
+            onSuccess: () => setMessage({ text: 'All data cleared' }),
+            onError: (error) => setMessage({ text: getErrorMessage(error), error: true }),
+          })
           setConfirmingClear(false)
-          setMessage({ text: 'All data cleared' })
         }}
         onCancel={() => setConfirmingClear(false)}
       />
