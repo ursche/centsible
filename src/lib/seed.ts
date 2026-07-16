@@ -11,7 +11,7 @@ interface SeedRow {
 
 const ROWS: SeedRow[] = [
   { daysAgo: 1, type: 'expense', amount: 14.5, category: 'food', description: 'Lunch at cafe' },
-  { daysAgo: 2, type: 'expense', amount: 42.3, category: 'shopping', description: 'Groceries' },
+  { daysAgo: 2, type: 'expense', amount: 42.3, category: 'shopping', description: 'Household supplies' },
   { daysAgo: 3, type: 'expense', amount: 9.99, category: 'entertainment', description: 'Streaming subscription' },
   { daysAgo: 4, type: 'expense', amount: 25, category: 'transport', description: 'Fuel top up' },
   { daysAgo: 5, type: 'income', amount: 2400, category: 'salary', description: 'Monthly salary' },
